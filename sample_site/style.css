@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #1f2a2e; background: #f6f7f5; line-height: 1.6; }
+header { padding: 18px 32px; background: #fff; border-bottom: 1px solid #dfe4e1; font-weight: 700; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 24px 120px; }
+h1 { font-size: 28px; margin: 0 0 24px; }
+.products { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.product { background: #fff; border: 1px solid #dfe4e1; border-radius: 8px; padding: 20px; }
+.product h2 { font-size: 17px; margin: 0 0 4px; }
+.product p { margin: 0; color: #55635f; }
+
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-weight: 400; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+a { color: #1d6b57; }
+h2 { font-size: 19px; margin: 32px 0 8px; }
+li { margin: 4px 0; }
+footer { padding: 24px 32px; border-top: 1px solid #dfe4e1; color: #55635f; font-size: 14px; }

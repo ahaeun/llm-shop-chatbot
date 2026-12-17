@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>관리자 채팅</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #1f2733; background: #f4f5f7; line-height: 1.6; }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; }
+  button { cursor: pointer; border: 0; border-radius: 8px; padding: 9px 16px; background: #2b4a7d; color: #fff; font-weight: 600; }
+  button:disabled { background: #a7b1c2; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #8fb0e0; outline-offset: 2px; }
+  input { width: 100%; min-width: 0; padding: 9px 12px; border: 1px solid #b4bcc9; border-radius: 8px; background: #fff; }
+
+  #login { width: min(360px, calc(100vw - 32px)); margin: 0 auto; padding-top: 16vh; }
+  #login h1 { font-size: 24px; margin: 0 0 20px; }
+  #login label { display: block; margin-bottom: 14px; }
+  #login button { width: 100%; }
+  #loginError { color: #a3301c; min-height: 1.6em; margin: 12px 0 0; }
+
+  #chat { height: 100%; display: flex; flex-direction: column; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #fff; border-bottom: 1px solid #dde1e8; }
+  #logout { background: none; color: #2b4a7d; padding: 6px 10px; }
+  #log { flex: 1; overflow-y: auto; width: 100%; max-width: 760px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .bot { align-self: flex-start; background: #fff; border: 1px solid #dde1e8; }
+  .me { align-self: flex-end; background: #2b4a7d; color: #fff; }
+  .error { align-self: flex-start; background: #fbeae6; color: #8c2f1b; }
+  #form { display: flex; gap: 8px; width: 100%; max-width: 760px; margin: 0 auto; padding: 12px 24px 24px; }
+  #form button { flex: none; }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h1>관리자 로그인</h1>
+  <label>아이디<input id="username" autocomplete="username" required></label>
+  <label>비밀번호<input id="password" type="password" autocomplete="current-password" required></label>
+  <button>로그인</button>
+  <p id="loginError" role="alert"></p>
+</form>
+
+<div id="chat" hidden>
+  <header><strong>관리자 채팅</strong><span><span id="who"></span> <button id="logout">로그아웃</button></span></header>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <input id="text" maxlength="300" autocomplete="off" placeholder="예: 배송중인 주문 보여줘" aria-label="질문">
+    <button id="send">보내기</button>
+  </form>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function post(url, body) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return { ok: response.ok, status: response.status, data: await response.json() };
+}
+
+function addMessage(kind, text) {
+  const div = document.createElement("div");
+  div.className = "msg " + kind;
+  div.textContent = text;   // innerHTML을 쓰면 글에 섞인 코드가 실행될 수 있다
+  $("log").append(div);
+  $("log").scrollTop = $("log").scrollHeight;
+  return div;
+}
+
+function showLogin(message = "") {
+  $("log").replaceChildren();   // 이전 직원이 본 내용을 화면에서 지운다
+  $("chat").hidden = true;
+  $("login").hidden = false;
+  $("loginError").textContent = message;
+  $("username").focus();
+}
+
+function showChat(username) {
+  $("login").hidden = true;
+  $("chat").hidden = false;
+  $("who").textContent = username + "님";
+  addMessage("bot", "재고, 주문, 판매 현황을 물어보세요. 조회만 할 수 있습니다. 중요한 숫자는 원본에서 한 번 더 확인하세요.");
+  $("text").focus();
+}
+
+$("login").onsubmit = async (event) => {
+  event.preventDefault();
+  try {
+    const { ok, data } = await post("/login", { username: $("username").value, password: $("password").value });
+    $("password").value = "";
+    if (ok) showChat(data.username);
+    else $("loginError").textContent = typeof data.detail === "string" ? data.detail : "입력한 내용을 확인해 주세요.";
+  } catch {
+    $("loginError").textContent = "서버에 연결할 수 없습니다.";
+  }
+};
+
+$("logout").onclick = async () => {
+  try {
+    await post("/logout", {});
+    showLogin();
+  } catch {
+    addMessage("error", "서버에 연결할 수 없어 로그아웃하지 못했습니다.");
+  }
+};
+
+$("form").onsubmit = async (event) => {
+  event.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || $("send").disabled) return;
+
+  addMessage("me", text);
+  $("text").value = "";
+  $("send").disabled = true;
+  const waiting = addMessage("bot", "확인하고 있습니다. 최대 1분쯤 걸릴 수 있어요…");
+  try {
+    const { ok, status, data } = await post("/chat", { text });
+    waiting.remove();
+    if (status === 401) showLogin("로그인이 끝났습니다. 다시 로그인해 주세요.");
+    else if (ok) addMessage("bot", data.answer);
+    else addMessage("error", status === 503 ? data.detail : "질문을 처리하지 못했습니다.");
+  } catch {
+    waiting.remove();
+    addMessage("error", "서버에 연결할 수 없습니다.");
+  }
+  $("send").disabled = false;
+  $("text").focus();
+};
+
+// 이미 로그인되어 있으면 바로 채팅을 보여 준다
+fetch("/me").then(async (response) => {
+  if (response.ok) showChat((await response.json()).username);
+  else showLogin();
+}).catch(() => showLogin("서버에 연결할 수 없습니다."));
+</script>
+</body>
+</html>
