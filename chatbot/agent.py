@@ -28,7 +28,7 @@ from pathlib import Path
 import ollama
 
 # 앞 예제의 함수를 그대로 사용
-from chatbot.typo import find_typos
+from chatbot.typo import find_typos, fix_keyboard
 from rag.crawl_site import COLLECTION
 from rag.webpages_rag_chroma import open_collection, search_latest
 
@@ -111,10 +111,28 @@ def run_tool(name: str, args: dict, tools: dict = TOOLS) -> str:
 
 
 # ── 모델이 자주 틀리는 것을 코드로 돕기 ─────────────────────
+# 처리해 달라는 요청만 찾는다. "주문하면 언제 와요?", "환불하려면 어떻게 해요?"처럼 방법을 묻는 질문은 빼고,
+# 안내문을 검색해서 답하게 둔다
+PROCESS_REQUEST = re.compile(r"(?:주문|구매|결제|취소|환불|반품|교환)\s*(?:해|할|하고|좀|부탁|처리|신청)")
+ASKING_HOW = re.compile(r"어떻게|방법|려면|언제|기간|며칠|가능한가|되나요|돼요\?")
+PROCESS_NOTE = ("(참고: 주문, 취소, 환불 같은 처리 요청이다. 채팅으로는 처리할 수 없다고 먼저 말하고, "
+                "홈페이지에서 직접 진행하도록 안내한다. 배송지나 상품 코드를 되묻지 않는다. "
+                "상품 정보를 덧붙인다면 도구로 확인한 값만 쓴다.)")
+
+
 def user_message(question: str) -> dict:
-    """질문에 상품 이름의 오타가 있으면, 어떤 상품인지 참고로 적어 준다."""
-    typos = find_typos(question, [row["name"] for row in query_db("SELECT name FROM products")])
-    notes = [f'(참고: "{word}"는 상품 "{name}"를 잘못 쓴 것이다. 답변에는 정확한 이름을 쓴다.)' for word, name in typos.items()]
+    """질문에 참고 메모를 붙인다: 한/영 오타, 상품 이름의 오타, 채팅으로 할 수 없는 처리 요청.
+    지시문에 적는 것보다, 해당하는 질문에만 붙이는 편이 모델이 잘 따르고 다른 질문에 영향도 없다."""
+    names = [row["name"] for row in query_db("SELECT name FROM products")]
+    notes = []
+    fixed = fix_keyboard(question, names)  # gufdkqrP djfakdpdy? → 혈압계 얼마에요?
+    if fixed:
+        notes.append(f'(참고: 한/영 키를 잘못 눌러 영어로 쓴 질문이다. 한글로 바꾸면 "{fixed}"이다.)')
+    text = fixed or question  # 아래 확인은 한글로 바꾼 질문으로 한다
+    typos = find_typos(text, names)
+    notes += [f'(참고: "{word}"는 상품 "{name}"를 잘못 쓴 것이다. 답변에는 정확한 이름을 쓴다.)' for word, name in typos.items()]
+    if PROCESS_REQUEST.search(text) and not ASKING_HOW.search(text):
+        notes.append(PROCESS_NOTE)
     return {"role": "user", "content": "\n".join([question, *notes])}
 
 
