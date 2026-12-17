@@ -3,7 +3,7 @@
 LLM의 기본 개념부터 RAG, 에이전트, MCP, LoRA까지 예제를 하나씩 만들며 공부한 폴더입니다.
 연습용 건강용품 쇼핑몰(상품 3개)을 주제로, 상품 Q&A 챗봇을 단계별로 키웠습니다.
 
-모델은 **Ollama로 내 컴퓨터에서 무료로** 실행합니다. `llm_basics.py`만 Claude API를 씁니다.
+모델은 **Ollama로 내 컴퓨터에서 무료로** 실행합니다. `basics/llm_basics.py`만 Claude API를 씁니다.
 
 ![챗봇의 구조](docs/images/chatbot_structure_detail.png)
 
@@ -63,6 +63,79 @@ python -m chatbot.web_chatbot     # 고객용 챗봇 → 브라우저에서 http
 ```
 
 `localhost`가 아니라 `127.0.0.1`로 열어야 합니다. 종료는 `Ctrl+C`입니다.
+
+## 실행 명령어 모음
+
+모두 **프로젝트 맨 위 폴더에서**, 파이썬 환경을 켠 뒤(`source .venv/bin/activate`) 실행합니다.
+환경을 켜지 않았다면 `python` 대신 `.venv/bin/python`이라고 쓰면 됩니다.
+
+| 종료 방법 | 해당하는 것 |
+|---|---|
+| `q` 입력 | 터미널에서 질문하는 예제 (`나:`가 나오는 것) |
+| `Ctrl+C` | 브라우저로 쓰는 챗봇 서버 |
+| 저절로 끝남 | 크롤링, 채점, 예약 설정 |
+
+### 1. LLM 기초
+```bash
+python -m basics.llm_basics_ollama      # Ollama로 기초 예제 (번호를 골라 실행)
+python -m basics.llm_basics             # Claude API로 기초 예제 (먼저 export ANTHROPIC_API_KEY="키")
+```
+
+### 2. RAG와 크롤링
+```bash
+python -m rag.webpage_qa                         # 연습용 페이지 하나를 읽고 질문
+python -m rag.webpage_qa https://주소/페이지       # 실제 페이지 하나
+python -m rag.webpages_rag                       # 연습용 페이지 여러 개 (임베딩은 메모리에만)
+python -m rag.webpages_rag_chroma                # 같은 내용, 임베딩을 data/chroma_db에 저장
+python -m rag.crawl_site                         # 연습용 쇼핑몰(web/shop) 전체를 크롤링해 저장
+python -m rag.crawl_site https://주소/            # 실제 사이트 크롤링 (운영하거나 허락받은 곳만)
+```
+
+### 3. 챗봇
+```bash
+python -m chatbot.agent                          # 터미널에서 상담원과 대화
+python -m chatbot.web_chatbot                    # 고객 챗봇  → http://127.0.0.1:8000
+python -m chatbot.admin_chatbot add 아이디        # 직원 계정 만들기 (같은 아이디면 비밀번호 변경)
+python -m chatbot.admin_chatbot                  # 관리자 챗봇 → http://127.0.0.1:8010
+```
+MCP 서버(`chatbot.mcp_server`)는 직접 실행하지 않습니다. Claude Code가 `.mcp.json`을 보고 알아서 켭니다.
+
+### 4. 자동 크롤링 예약
+```bash
+python -m rag.daily_crawl on                     # 매일 06:00에 크롤링하도록 예약
+python -m rag.daily_crawl on 21:30               # 시각을 정해서 예약
+python -m rag.daily_crawl run                    # 예약한 방식 그대로 지금 한 번 실행
+python -m rag.daily_crawl status                 # 예약 상태와 마지막 기록 보기
+python -m rag.daily_crawl off                    # 예약 끄기
+```
+
+### 5. 자동 채점
+```bash
+python -m evaluation.evaluate                    # 채점용 DB로 전체 채점 (몇 분 걸림)
+python -m evaluation.evaluate live               # 실제 data/shop.db로 전체 채점
+python -m evaluation.evaluate 오타                # 일부만 채점 (결과는 저장하지 않음)
+python -m evaluation.evaluate live 재고           # 실제 DB로 일부만
+```
+
+### 6. LoRA (다른 파이썬 환경)
+```bash
+deactivate                                       # 챗봇 환경이 켜져 있다면 먼저 끄기
+cd lora
+source .venv/bin/activate
+python lora_style.py train                       # 학습 (약 1분)
+python lora_style.py compare                     # 학습 전후 답변 비교
+cd ..                                            # 끝나면 맨 위 폴더로 돌아오기
+```
+
+### 자주 만나는 오류
+| 오류 메시지 | 해결 |
+|---|---|
+| `ModuleNotFoundError: No module named 'rag'` 등 | 프로젝트 맨 위 폴더에서 `python -m 폴더.파일`로 실행했는지 확인 |
+| `ModuleNotFoundError: No module named 'ollama'` 등 | 파이썬 환경을 켰는지 확인 (`source .venv/bin/activate`) |
+| `Ollama에 연결할 수 없습니다` | Ollama 앱 켜기 |
+| `저장된 안내문이 없습니다` | `python -m rag.crawl_site` 먼저 실행 |
+| `직원 계정이 없습니다` | `python -m chatbot.admin_chatbot add 아이디` 먼저 실행 |
+| `address already in use` | 같은 챗봇이 이미 켜져 있음. 켜진 터미널에서 `Ctrl+C` |
 
 ## 파일 안내
 
