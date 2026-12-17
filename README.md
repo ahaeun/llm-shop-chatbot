@@ -1,0 +1,159 @@
+# LLM 공부: 쇼핑몰 상담 챗봇 만들기
+
+LLM의 기본 개념부터 RAG, 에이전트, MCP, LoRA까지 예제를 하나씩 만들며 공부한 폴더입니다.
+연습용 건강용품 쇼핑몰(상품 3개)을 주제로, 상품 Q&A 챗봇을 단계별로 키웠습니다.
+
+모델은 **Ollama로 내 컴퓨터에서 무료로** 실행합니다. `llm_basics.py`만 Claude API를 씁니다.
+
+![챗봇의 구조](images/chatbot_structure_detail.png)
+
+## 처음 준비
+
+1. [Ollama](https://ollama.com) 앱을 설치하고 켭니다.
+2. 모델을 내려받습니다.
+   ```bash
+   ollama pull qwen3:8b    # 챗봇이 쓰는 LLM (도구 사용 가능)
+   ollama pull bge-m3      # 글을 벡터로 바꾸는 임베딩 모델
+   ollama pull gemma3:4b   # 앞쪽 기초 예제용 LLM
+   ```
+3. 터미널을 열 때마다 이 폴더의 파이썬 환경을 켭니다. 필요한 패키지는 이미 `.venv`에 설치되어 있습니다.
+   ```bash
+   cd /Users/yanghaeun/Documents/study/llm
+   source .venv/bin/activate
+   ```
+
+## 빠르게 써 보기
+
+```bash
+python crawl_site.py      # 홈페이지를 읽어 안내문 저장 (처음 한 번)
+python web_chatbot.py     # 고객용 챗봇 → 브라우저에서 http://127.0.0.1:8000
+```
+
+`localhost`가 아니라 `127.0.0.1`로 열어야 합니다. 종료는 `Ctrl+C`입니다.
+
+## 파일 안내
+
+### 1. LLM 기초
+| 파일 | 하는 일 |
+|---|---|
+| `llm_basics.py` | Claude API로 질문하기 (API 키 필요) |
+| `llm_basics_ollama.py` | 같은 내용을 Ollama로 무료 실행 |
+
+### 2. 자료를 읽고 답하기 (RAG)
+| 파일 | 하는 일 |
+|---|---|
+| `webpage_qa.py` | 페이지 하나를 읽고 답변 (`sample_page.html`) |
+| `webpages_rag.py` | 여러 페이지를 조각내고 임베딩해서, 질문과 가까운 조각을 찾아 답변 (`sample_pages/`) |
+| `webpages_rag_chroma.py` | 위와 같고, 임베딩을 `chroma_db/`에 저장해 바뀐 조각만 다시 임베딩 |
+| `crawl_site.py` | 링크를 따라가며 `sample_site/`의 모든 페이지를 모아 저장 |
+| `daily_crawl.py` | `crawl_site.py`를 매일 자동 실행 ([아래](#매일-자동-크롤링) 참고) |
+
+### 3. 도구를 쓰는 챗봇 (에이전트)
+| 파일 | 하는 일 |
+|---|---|
+| `agent.py` | LLM이 도구(상품 조회, 안내문 검색, 총액 계산)를 골라 쓰는 상담원. 터미널에서 대화 |
+| `typo.py` | 상품 이름 오타를 소리로 비교해 찾기 (혀랍계 → 혈압계) |
+| `web_chatbot.py` | 고객용 홈페이지 챗봇 (http://127.0.0.1:8000) |
+
+### 4. 직원용 (권한 분리)
+| 파일 | 하는 일 |
+|---|---|
+| `staff_tools.py` | 직원 전용 도구 (주문 조회, 판매 요약). 고객 챗봇은 이 파일을 불러오지 않음 |
+| `admin_chatbot.py` | 로그인한 직원만 쓰는 관리자 챗봇 (http://127.0.0.1:8010) |
+| `mcp_server.py` | 도구를 Claude Code에 빌려주는 MCP 서버. `.mcp.json`에 등록되어 있어 직접 실행하지 않음 |
+
+관리자 챗봇의 직원 계정은 `python admin_chatbot.py add 아이디`로 만듭니다.
+
+### 5. 채점과 LoRA
+| 파일 | 하는 일 |
+|---|---|
+| `evaluate.py` | 정해 둔 질문(`eval_cases.json`)을 챗봇에게 묻고 자동 채점 |
+| `lora/lora_style.py` | 작은 모델에게 가게 말투를 학습시키고 전후 비교 |
+
+## 데이터는 어디에 있나
+
+| 데이터 | 위치 | 챗봇에 반영되는 때 |
+|---|---|---|
+| 상품 가격, 재고 | `shop.db` | 바로 반영 (챗봇이 질문마다 DB를 조회) |
+| 주문 (직원용) | `orders.db` | 바로 반영 |
+| 홈페이지 글 (설명, 배송, 혜택) | `sample_site/` → 크롤링 → `chroma_db/` | **다시 크롤링해야 반영** |
+
+총액 계산은 항상 DB 가격으로 합니다. 상품 페이지의 가격과 DB 가격이 다르면 다시 크롤링하세요.
+
+## 매일 자동 크롤링
+
+페이지 글이 바뀌면 다시 크롤링해야 챗봇에 반영됩니다. `daily_crawl.py`는 macOS의 예약 실행 기능(launchd)으로 이 일을 매일 자동으로 합니다. **현재 매일 06:00으로 예약되어 있습니다.**
+
+```bash
+python daily_crawl.py status      # 예약 상태와 마지막 기록 보기
+python daily_crawl.py run         # 지금 한 번 실행해 보기 (페이지를 고친 직후 등)
+python daily_crawl.py on 21:30    # 예약 시각 바꾸기 (시각 없이 on만 쓰면 06:00)
+python daily_crawl.py off         # 예약 끄기
+```
+
+### 동작 방식
+1. 예약한 시각이 되면 macOS가 `crawl_site.py`를 실행합니다.
+2. 바뀐 조각만 다시 임베딩합니다. 바뀐 것이 없으면 몇 초 만에 끝납니다.
+3. 내용이 바뀌었으면 `chroma_db/updated.txt`에 시각을 적습니다.
+4. 켜져 있는 챗봇은 검색할 때마다 이 시각을 확인하고, 바뀌었으면 저장소를 다시 엽니다. **챗봇을 재시작하지 않아도** 다음 질문부터 새 내용으로 답합니다.
+
+4번이 필요한 이유는 Chroma가 검색 목록을 처음 열 때 메모리에 올려 두고 다시 읽지 않기 때문입니다. 이 처리가 없으면 켜져 있는 챗봇은 크롤링 전의 내용으로 계속 검색합니다. 코드는 `webpages_rag_chroma.py`의 `search_latest`에 있습니다.
+
+### 알아 둘 점
+- **예약 시각에 Ollama가 켜져 있어야 합니다.** 꺼져 있으면 그날은 크롤링하지 못하고, 기록에 "Ollama에 연결할 수 없습니다"가 남습니다.
+- 그 시각에 맥이 잠자기 중이었다면 깨어날 때 실행하고, 완전히 꺼져 있었다면 그날은 건너뜁니다.
+- 실행 기록은 `logs/crawl.log`에 쌓입니다.
+- 예약 설정 파일은 `~/Library/LaunchAgents/com.llm-study.daily-crawl.plist`입니다. `off`로 끄면 이 파일도 지워집니다.
+- 지금은 연습용 `sample_site`만 크롤링합니다. 실제 사이트는 운영하거나 허락받은 곳만 크롤링하세요.
+
+## 자동 채점
+
+챗봇의 지시문, 모델, 도구 설명을 바꿨을 때 좋아졌는지 나빠졌는지 확인합니다.
+
+```bash
+python evaluate.py           # 채점용 DB(고정값)로 전체 채점. 몇 분 걸림
+python evaluate.py live      # 실제 shop.db로 채점
+python evaluate.py 오타       # 이름에 "오타"가 들어간 질문만 (결과는 저장하지 않음)
+```
+
+- 가격과 재고 정답은 숫자 대신 `{price C300}`처럼 적어 두면, 채점할 때 DB에서 계산합니다.
+- 결과는 `eval_results/`에 저장되고, 다음 채점 때 이전 결과와 비교해 줍니다.
+- 최근 결과: 24문제 중 24개 통과 (2026-12-17, 채점용 DB).
+
+**채점은 바꾸기 전에 한 번, 바꾼 뒤에 한 번** 돌립니다. 한 번에 하나만 바꿔야 무엇이 효과가 있었는지 알 수 있습니다.
+
+## LoRA 체험
+
+챗봇과 다른 파이썬 환경을 씁니다. 같은 환경에 설치하면 Chroma가 쓰는 패키지 버전이 바뀌기 때문입니다.
+
+```bash
+cd lora
+source .venv/bin/activate
+python lora_style.py train      # 학습 (약 1분)
+python lora_style.py compare    # 학습 전후 답변 비교
+```
+
+결과 요약 (예시에 없던 질문 8개):
+
+| | 정해진 인사와 끝인사 | 내용이 맞음 |
+|---|---|---|
+| 학습 전 | 0/8 | 4/8 |
+| 학습 후 | 8/8 | 4/8 |
+
+**LoRA는 말투와 형식을 가르치는 데 쓰고, 가격이나 재고 같은 사실은 DB와 RAG로 줍니다.** 지금 챗봇에는 넣지 않았습니다.
+
+## 개념 정리 이미지
+
+| 이미지 | 내용 |
+|---|---|
+| [llm_how_it_works.png](images/llm_how_it_works.png) | 토큰, 임베딩, LLM이 글을 만드는 방식 |
+| [chatbot_structure.png](images/chatbot_structure.png) | 챗봇 안에서 LLM, RAG, DB, LoRA의 자리 |
+| [chatbot_structure_detail.png](images/chatbot_structure_detail.png) | 위 그림에 LLM 동작 방식을 더한 것 |
+| [evaluate_flow.png](images/evaluate_flow.png) | 자동 채점 흐름 |
+
+## 알려진 한계
+
+- "혈압계 하나 주문할게요"에 상품명을 "혈압계 A100"으로 잘못 말할 때가 있습니다 (실제는 C300).
+- 한/영 키를 잘못 눌러 생긴 오타(예: `gufdkqrP`)는 알아보지 못합니다.
+- 모든 서버는 내 컴퓨터에서만 열립니다. 실제로 공개하려면 HTTPS, 사용량 제한 등이 더 필요합니다.
+- `admin_users.json`에는 직원 계정의 비밀번호 해시가 들어 있으니 다른 사람과 공유하지 마세요.
