@@ -2,7 +2,8 @@
   "mcpServers": {
     "shop": {
       "command": "/Users/yanghaeun/Documents/study/llm/.venv/bin/python",
-      "args": ["/Users/yanghaeun/Documents/study/llm/mcp_server.py"]
+      "args": ["-m", "chatbot.mcp_server"],
+      "env": {"PYTHONPATH": "/Users/yanghaeun/Documents/study/llm"}
     }
   }
 }

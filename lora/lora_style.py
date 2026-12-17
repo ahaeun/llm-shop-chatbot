@@ -9,7 +9,7 @@ RAG는 모델을 그대로 두고 자료를 읽힌다. LoRA는 예시를 반복�
 
 준비 (챗봇과 다른 전용 환경을 쓴다):
     cd lora
-    source .venv/bin/activate          # 만들 때: uv venv --python 3.12 && uv pip install mlx-lm
+    source .venv/bin/activate          # 만들 때: uv venv --python 3.12 && uv pip install -r requirements.txt
 
 실행:
     python lora_style.py train         # 학습. 처음에는 모델을 내려받는다

@@ -1,0 +1,3 @@
+# LoRA 체험 전용 (애플 칩 맥). 챗봇과 다른 환경(lora/.venv)에 설치한다
+# 설치: cd lora && uv venv --python 3.12 && uv pip install -r requirements.txt
+mlx-lm==0.32.2
